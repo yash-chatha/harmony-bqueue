@@ -1,0 +1,43 @@
+# Black-box differential test for blocking bounded queue.
+# Only uses the public interface — does not inspect internal fields.
+
+import bqueue
+
+# Test constants — set all to 1 to avoid state explosion
+const SIZE = 1
+const NPUT = 1
+const NGET = 1
+const NPEEK = 1
+const NCLEAR = 1
+
+myq = bqueue.BQueue(SIZE)
+
+def put_thread(tid):
+    let v = choose({1..4}):
+        print("invoke put", tid, "val", v)
+        bqueue.bq_put(?myq, v)
+        print("complete put", tid, "val", v)
+
+def get_thread(tid):
+    print("invoke get", tid)
+    let r = bqueue.bq_get(?myq):
+        print("complete get", tid, "result", r)
+
+def peek_thread(tid):
+    print("invoke peek", tid)
+    let r = bqueue.bq_peek(?myq):
+        print("complete peek", tid, "result", r)
+
+def clear_thread(tid):
+    print("invoke clear", tid)
+    bqueue.bq_clear(?myq)
+    print("complete clear", tid)
+
+for i in {0..NPUT-1}:
+    spawn put_thread(i)
+for i in {0..NGET-1}:
+    spawn get_thread(i)
+for i in {0..NPEEK-1}:
+    spawn peek_thread(i)
+for i in {0..NCLEAR-1}:
+    spawn clear_thread(i)
