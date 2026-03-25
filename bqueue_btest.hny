@@ -1,9 +1,7 @@
-# Black-box differential test for blocking bounded queue.
-# Only uses the public interface — does not inspect internal fields.
+# test file for bqueue, black box so only using the public interface
 
 import bqueue
 
-# Test constants — set all to 1 to avoid state explosion
 const SIZE = 1
 const NPUT = 1
 const NGET = 1

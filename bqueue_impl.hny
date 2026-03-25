@@ -1,50 +1,42 @@
-# Lock-based implementation of blocking bounded queue.
-# Uses a fixed-size circular array with two condition variables.
+# implementation of blocking bounded queue using locks and condition variables
+# using a circular buffer so i don't have to shift elements around
 
 import synch
 
 def BQueue(n) returns init:
-    # Initialize array to [None,] * n using a loop
-    var buf = { 0: None }
-    for i in {1..n-1}:
-        buf = buf | { i: None }
-    init = { .size: n, .buf: buf, .head: 0, .count: 0,
+    init = { .size: n, .buf: [None,] * n, .head: 0, .count: 0,
              .lock: synch.Lock(),
              .not_full: synch.Condition(),
              .not_empty: synch.Condition() }
 
 def bq_put(bq, v):
     synch.acquire(?bq->lock)
-    # Wait until there is space
     while bq->count == bq->size:
         synch.wait(?bq->not_full, ?bq->lock)
+    # tail is where the next element goes
     let tail = (bq->head + bq->count) % bq->size:
         bq->buf[tail] = v
     bq->count = bq->count + 1
-    # Wake exactly one blocked get or peek
     synch.notify(?bq->not_empty)
     synch.release(?bq->lock)
 
 def bq_get(bq) returns r:
     synch.acquire(?bq->lock)
-    # Wait until non-empty
     while bq->count == 0:
         synch.wait(?bq->not_empty, ?bq->lock)
     r = bq->buf[bq->head]
     bq->buf[bq->head] = None
     bq->head = (bq->head + 1) % bq->size
     bq->count = bq->count - 1
-    # Wake exactly one blocked put
     synch.notify(?bq->not_full)
     synch.release(?bq->lock)
 
 def bq_peek(bq) returns r:
     synch.acquire(?bq->lock)
-    # Wait until non-empty
     while bq->count == 0:
         synch.wait(?bq->not_empty, ?bq->lock)
     r = bq->buf[bq->head]
-    # Element stays in queue — wake another waiting peek/get if any
+    # element is still there so pass the wake to the next peek/get
     synch.notify(?bq->not_empty)
     synch.release(?bq->lock)
 
@@ -54,6 +46,6 @@ def bq_clear(bq):
         bq->buf[i] = None
     bq->head = 0
     bq->count = 0
-    # All space is now free — wake every blocked put
+    # queue is fully empty so all waiting puts can go
     synch.notifyAll(?bq->not_full)
     synch.release(?bq->lock)

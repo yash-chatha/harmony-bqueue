@@ -1,38 +1,25 @@
-# Atomic specification for a blocking bounded queue.
-# All operations except BQueue block until their pre-condition is met.
+# specification for the blocking bounded queue
 
 def BQueue(n) returns init:
     init = { .size: n, .queue: [] }
 
 def bq_put(bq, v):
-    # Block until there is space, then atomically insert
-    var done = False
-    while not done:
-        atomically:
-            if len(bq->queue) < bq->size:
-                !bq = { .size: bq->size, .queue: bq->queue + [v,] }
-                done = True
+    # keep trying until there's space
+    atomically when len(bq->queue) < bq->size:
+        !bq = { .size: bq->size, .queue: bq->queue + [v,] }
 
 def bq_get(bq) returns r:
-    # Block until non-empty, then atomically remove and return head
-    var done = False
-    while not done:
-        atomically:
-            if len(bq->queue) > 0:
-                r = bq->queue[0]
-                var q = bq->queue
-                del q[0]
-                !bq = { .size: bq->size, .queue: q }
-                done = True
+    # wait until something is in the queue
+    atomically when len(bq->queue) > 0:
+        r = bq->queue[0]
+        var q = bq->queue
+        del q[0]
+        !bq = { .size: bq->size, .queue: q }
 
 def bq_peek(bq) returns r:
-    # Block until non-empty, then atomically return head without removing
-    var done = False
-    while not done:
-        atomically:
-            if len(bq->queue) > 0:
-                r = bq->queue[0]
-                done = True
+    # same as get but don't remove it
+    atomically when len(bq->queue) > 0:
+        r = bq->queue[0]
 
 def bq_clear(bq):
     atomically:
